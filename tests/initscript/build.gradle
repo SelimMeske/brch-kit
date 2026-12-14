@@ -1,0 +1,23 @@
+import fake.FakeKotlinCompile
+import fake.KotlinExt
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+
+// Mirrors what real projects do: an extension that feeds the tasks by convention,
+// and a root script that sets "warnings as errors" explicitly on every compile task.
+allprojects {
+    def ext = extensions.create('kotlin', KotlinExt)
+    ext.compilerOptions.languageVersion.convention(KotlinVersion.KOTLIN_2_3)
+    ext.compilerOptions.apiVersion.convention(KotlinVersion.KOTLIN_2_3)
+    tasks.withType(FakeKotlinCompile).configureEach {
+        compilerOptions.languageVersion.convention(ext.compilerOptions.languageVersion)
+        compilerOptions.apiVersion.convention(ext.compilerOptions.apiVersion)
+        compilerOptions.allWarningsAsErrors.set(true)          // like Pocket Casts
+        compilerOptions.freeCompilerArgs.add('-Xfoo')
+    }
+    tasks.register('compileDebugKotlin', FakeKotlinCompile)
+    afterEvaluate {
+        // like a plugin that creates its tasks late
+        tasks.register('compileLateKotlin', FakeKotlinCompile)
+    }
+    tasks.register('plainTask') { doLast { println "plain ${path}" } }
+}

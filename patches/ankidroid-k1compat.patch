@@ -1,0 +1,100 @@
+diff --git a/AnkiDroid/src/main/java/com/ichi2/anki/browser/ColumnSelectionDialogFragment.kt b/AnkiDroid/src/main/java/com/ichi2/anki/browser/ColumnSelectionDialogFragment.kt
+index 84b8960fb8..38a8f2355b 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/anki/browser/ColumnSelectionDialogFragment.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/anki/browser/ColumnSelectionDialogFragment.kt
+@@ -82,7 +82,7 @@ class ColumnSelectionDialogFragment : DialogFragment() {
+                         column?.label ?: getString(R.string.no_columns_available)
+ 
+                     view.findViewById<TextView>(R.id.column_example).text =
+-                        if (column?.sampleValue.isNullOrBlank()) "-" else column.sampleValue
++                        if (column?.sampleValue.isNullOrBlank()) "-" else column!!.sampleValue
+ 
+                     return view
+                 }
+diff --git a/AnkiDroid/src/main/java/com/ichi2/anki/deckpicker/DisplayDeckNode.kt b/AnkiDroid/src/main/java/com/ichi2/anki/deckpicker/DisplayDeckNode.kt
+index 9314530e65..2dd1e457eb 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/anki/deckpicker/DisplayDeckNode.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/anki/deckpicker/DisplayDeckNode.kt
+@@ -30,7 +30,6 @@ import java.util.Locale
+  * is a list of [DisplayDeckNode]s. This class only contains the information
+  * needed to display it on the screen, hence no data of a node's children and parent.
+  */
+-@ConsistentCopyVisibility
+ data class DisplayDeckNode private constructor(
+     val did: DeckId,
+     val fullDeckName: String,
+diff --git a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/LoadingDialogFragment.kt b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/LoadingDialogFragment.kt
+index f43326e8ab..4e662fe457 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/LoadingDialogFragment.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/LoadingDialogFragment.kt
+@@ -99,8 +99,8 @@ fun AnkiActivity.showLoadingDialog(
+     if (isAlreadyShowing) {
+         // if a dialog is already showing and it has the same input params then just update the
+         // dialog with the new message, otherwise remove the instance
+-        val fragmentView = fragment.view // sanity check
+-        if (fragmentView != null && cancellable == fragment.isCancelable) {
++        val fragmentView = fragment!!.view // sanity check
++        if (fragmentView != null && cancellable == fragment!!.isCancelable) {
+             fragmentView.findViewById<TextView>(R.id.text)?.text =
+                 message ?: getString(R.string.dialog_processing)
+             return
+diff --git a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/customstudy/CustomStudyDialog.kt b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/customstudy/CustomStudyDialog.kt
+index 61a0c0ad96..7ceb720ad5 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/customstudy/CustomStudyDialog.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/customstudy/CustomStudyDialog.kt
+@@ -206,7 +206,7 @@ class CustomStudyDialog : AnalyticsDialogFragment() {
+         // show 'no cards due' if this occurs
+         if (item.checkAvailability != null) {
+             val defaults = withProgress { deferredDefaults.await() }
+-            if (!item.checkAvailability(defaults)) {
++            if (!item.checkAvailability!!(defaults)) {
+                 showSnackbar(getString((R.string.studyoptions_no_cards_due)))
+                 return
+             }
+@@ -244,7 +244,7 @@ class CustomStudyDialog : AnalyticsDialogFragment() {
+                             // if data hasn't loaded, defer the check and assume it's enabled
+                             !deferredDefaults.isCompleted ||
+                             // if unavailable, disable the item
+-                            option.checkAvailability(deferredDefaults.getCompleted()),
++                            option.checkAvailability!!(deferredDefaults.getCompleted()),
+                     )
+                 }.forEach { (menuItem, isItemEnabled) ->
+                     (layoutInflater.inflate(android.R.layout.simple_list_item_1, container, false) as TextView)
+diff --git a/AnkiDroid/src/main/java/com/ichi2/anki/reviewreminders/ReviewReminder.kt b/AnkiDroid/src/main/java/com/ichi2/anki/reviewreminders/ReviewReminder.kt
+index c3b13f30c4..ae565e5ffc 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/anki/reviewreminders/ReviewReminder.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/anki/reviewreminders/ReviewReminder.kt
+@@ -190,7 +190,6 @@ sealed class ReviewReminderScope : Parcelable {
+  */
+ @Serializable
+ @Parcelize
+-@ConsistentCopyVisibility
+ data class ReviewReminder private constructor(
+     override val id: ReviewReminderId,
+     val time: ReviewReminderTime,
+diff --git a/AnkiDroid/src/main/java/com/ichi2/utils/FileUtil.kt b/AnkiDroid/src/main/java/com/ichi2/utils/FileUtil.kt
+index d053c2cb70..94fcca7990 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/utils/FileUtil.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/utils/FileUtil.kt
+@@ -148,7 +148,6 @@ object FileUtil {
+  * @param fileName name of the file, before the '.'
+  * @param extensionWithDot extension of the file, with a '.'
+  */
+-@ConsistentCopyVisibility
+ data class FileNameAndExtension private constructor(
+     val fileName: String,
+     val extensionWithDot: String,
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 09edbca8d3..1e713b53b0 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -98,7 +98,8 @@ subprojects {
+                 val compilerArgs = mutableListOf(
+                     // https://youtrack.jetbrains.com/issue/KT-73255
+                     // Apply @StringRes to both constructor params and generated properties
+-                    "-Xannotation-default-target=param-property"
++                    "-Xannotation-default-target=param-property",
++                    "-Xconsistent-data-class-copy-visibility"
+                 )
+                 if (project.name != "api") {
+                     compilerArgs += "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi"

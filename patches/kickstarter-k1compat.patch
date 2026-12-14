@@ -1,0 +1,30 @@
+diff --git a/app/src/main/java/com/kickstarter/features/projectstory/ui/ProjectStoryComponents.kt b/app/src/main/java/com/kickstarter/features/projectstory/ui/ProjectStoryComponents.kt
+index 760165159..bcc2f0b59 100644
+--- a/app/src/main/java/com/kickstarter/features/projectstory/ui/ProjectStoryComponents.kt
++++ b/app/src/main/java/com/kickstarter/features/projectstory/ui/ProjectStoryComponents.kt
+@@ -213,12 +213,12 @@ fun RichTextItemPhotoComponent(
+     )
+ }
+ 
++@SuppressLint("SetJavaScriptEnabled")
+ @Composable
+ fun WebViewComponent(url: String) {
+     Timber.d("WebViewComponent($url)")
+     lateinit var context: Context
+ 
+-    @SuppressLint("SetJavaScriptEnabled")
+     AndroidView(
+         modifier = Modifier
+             .fillMaxSize()
+diff --git a/app/src/main/java/com/kickstarter/ui/extensions/ActivityExt.kt b/app/src/main/java/com/kickstarter/ui/extensions/ActivityExt.kt
+index ee7758101..f2e81b376 100644
+--- a/app/src/main/java/com/kickstarter/ui/extensions/ActivityExt.kt
++++ b/app/src/main/java/com/kickstarter/ui/extensions/ActivityExt.kt
+@@ -300,6 +300,7 @@ fun Activity.startPreLaunchProjectActivity(uri: Uri? = null, project: Project, p
+     ref?.let {
+         if (ref is String?) intent.putExtra(IntentKey.REF_TAG, RefTag.from(ref))
+         else if (ref is RefTag) intent.putExtra(IntentKey.REF_TAG, ref)
++        Unit
+     }
+     previousScreen?.let { intent.putExtra(IntentKey.PREVIOUS_SCREEN, it) }
+     startActivity(intent)

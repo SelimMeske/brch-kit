@@ -1,0 +1,569 @@
+{
+  "projects": [
+    {
+      "id": "nowinandroid",
+      "name": "Now in Android",
+      "repo": "https://github.com/android/nowinandroid.git",
+      "commit": "a49ed253d75e61a2b6ab80a8da677b57437b08eb",
+      "task": ":app:assembleDemoDebug",
+      "tool": "ksp",
+      "comparisons": [
+        "k1k2",
+        "kaptksp"
+      ],
+      "cross_machine": true,
+      "change_file": "core/model/src/main/kotlin/com/google/samples/apps/nowinandroid/core/model/data/NewsResource.kt",
+      "kotlin_version": {
+        "file": "gradle/libs.versions.toml",
+        "regex": "^kotlin\\s*=\\s*[\"']([^\"']+)[\"']"
+      },
+      "setup": [],
+      "common": {},
+      "convert": {
+        "status": "draft",
+        "to": "kapt",
+        "edits": [
+          {
+            "file": "build-logic/convention/src/main/kotlin/HiltConventionPlugin.kt",
+            "find": "            apply\\(plugin = \"com\\.google\\.devtools\\.ksp\"\\)\\n\\n            dependencies \\{\\n                \"ksp\"\\(libs\\.findLibrary\\(\"hilt\\.compiler\"\\)\\.get\\(\\)\\)\\n                \"ksp\"\\(libs\\.findLibrary\\(\"kotlin\\.metadata\"\\)\\.get\\(\\)\\)\\n            \\}\\n",
+            "replace": "            // lab: kapt variant. Android modules use the Android plugin's kapt, JVM modules the Kotlin one.\n            val labKapt = {\n                dependencies {\n                    \"kapt\"(libs.findLibrary(\"hilt.compiler\").get())\n                    \"kapt\"(libs.findLibrary(\"kotlin.metadata\").get())\n                }\n            }\n            pluginManager.withPlugin(\"org.jetbrains.kotlin.jvm\") {\n                apply(plugin = \"org.jetbrains.kotlin.kapt\")\n                labKapt()\n            }\n            pluginManager.withPlugin(\"com.android.base\") {\n                apply(plugin = \"com.android.legacy-kapt\")\n                labKapt()\n            }\n",
+            "why": "Hilt convention plugin: KSP to kapt",
+            "count": 1
+          },
+          {
+            "file": "build-logic/convention/src/main/kotlin/AndroidRoomConventionPlugin.kt",
+            "find": "^import com\\.google\\.devtools\\.ksp\\.gradle\\.KspExtension\\n",
+            "replace": "",
+            "why": "Room convention plugin: drop KSP import",
+            "count": 1
+          },
+          {
+            "file": "build-logic/convention/src/main/kotlin/AndroidRoomConventionPlugin.kt",
+            "find": "apply\\(plugin = \"com\\.google\\.devtools\\.ksp\"\\)",
+            "replace": "apply(plugin = \"com.android.legacy-kapt\")",
+            "why": "Room convention plugin: kapt",
+            "count": 1
+          },
+          {
+            "file": "build-logic/convention/src/main/kotlin/AndroidRoomConventionPlugin.kt",
+            "find": "            extensions\\.configure<KspExtension> \\{\\n                arg\\(\"room\\.generateKotlin\", \"true\"\\)\\n            \\}\\n\\n",
+            "replace": "",
+            "why": "room.generateKotlin exists only with KSP",
+            "count": 1
+          },
+          {
+            "file": "build-logic/convention/src/main/kotlin/AndroidRoomConventionPlugin.kt",
+            "find": "\"ksp\"\\(libs\\.findLibrary\\(\"room\\.compiler\"\\)\\.get\\(\\)\\)",
+            "replace": "\"kapt\"(libs.findLibrary(\"room.compiler\").get())",
+            "why": "Room compiler via kapt",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle.kts",
+            "find": "^(\\s+)ksp\\(libs\\.hilt\\.compiler\\)",
+            "replace": "\\1\"kapt\"(libs.hilt.compiler)",
+            "why": "app: Hilt compiler via kapt",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle.kts",
+            "find": "^(\\s+)kspTest\\(libs\\.hilt\\.compiler\\)",
+            "replace": "\\1\"kaptTest\"(libs.hilt.compiler)",
+            "why": "app: test Hilt compiler via kapt",
+            "count": 1
+          },
+          {
+            "file": "core/domain/build.gradle.kts",
+            "find": "^    id\\(\"com\\.google\\.devtools\\.ksp\"\\)\\n",
+            "replace": "",
+            "why": "core:domain applies KSP without a processor",
+            "count": 1
+          },
+          {
+            "file": "sync/work/build.gradle.kts",
+            "find": "^(\\s+)ksp\\(libs\\.hilt\\.ext\\.compiler\\)",
+            "replace": "\\1\"kapt\"(libs.hilt.ext.compiler)",
+            "why": "sync:work: androidx.hilt compiler via kapt",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "tusky",
+      "name": "Tusky",
+      "repo": "https://github.com/tuskyapp/Tusky.git",
+      "commit": "43ae0bb4556392393a3d759ce42a93f3a003e83a",
+      "task": ":app:assembleGreenDebug",
+      "tool": "ksp",
+      "comparisons": [
+        "k1k2",
+        "kaptksp"
+      ],
+      "cross_machine": true,
+      "change_file": "app/src/main/java/com/keylesspalace/tusky/network/MastodonApi.kt",
+      "kotlin_version": {
+        "file": "gradle/libs.versions.toml",
+        "regex": "^kotlin\\s*=\\s*[\"']([^\"']+)[\"']"
+      },
+      "setup": [],
+      "common": {
+        "patch": "patches/tusky-k1compat.patch"
+      },
+      "convert": {
+        "status": "draft",
+        "to": "kapt",
+        "edits": [
+          {
+            "file": "app/build.gradle",
+            "find": "^    alias\\(libs\\.plugins\\.google\\.ksp\\)\\n",
+            "replace": "",
+            "why": "remove the KSP plugin",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle",
+            "find": "^    alias\\(libs\\.plugins\\.kotlin\\.android\\)\\n",
+            "replace": "    alias(libs.plugins.kotlin.android)\n    id 'org.jetbrains.kotlin.kapt'\n",
+            "why": "apply kapt after the Kotlin plugin",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle",
+            "find": "^ksp \\{\\n    arg\\(\"room\\.schemaLocation\", \"\\$projectDir/schemas\"\\)\\n    arg\\(\"room\\.generateKotlin\", \"true\"\\)\\n    arg\\(\"room\\.incremental\", \"true\"\\)\\n\\}\\n",
+            "replace": "kapt {\n    correctErrorTypes true\n    arguments {\n        arg(\"room.schemaLocation\", \"$projectDir/schemas\")\n        arg(\"room.incremental\", \"true\")\n    }\n}\n",
+            "why": "processor arguments; room.generateKotlin exists only with KSP",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle",
+            "find": "^(\\s+)ksp (libs\\.)",
+            "replace": "\\1kapt \\2",
+            "why": "five processors via kapt",
+            "count": 5
+          },
+          {
+            "file": "gradle/libs.versions.toml",
+            "find": "com\\.github\\.bumptech\\.glide:ksp",
+            "replace": "com.github.bumptech.glide:compiler",
+            "why": "Glide ships a separate kapt processor artifact",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ankidroid",
+      "name": "AnkiDroid",
+      "repo": "https://github.com/ankidroid/Anki-Android.git",
+      "commit": "4d6658b2ad50a15c0f2de091333e254608e43b21",
+      "task": ":AnkiDroid:assemblePlayDebug",
+      "tool": "none",
+      "comparisons": [
+        "k1k2"
+      ],
+      "cross_machine": false,
+      "change_file": "libanki/src/main/java/com/ichi2/anki/libanki/Collection.kt",
+      "kotlin_version": {
+        "file": "gradle/libs.versions.toml",
+        "regex": "^kotlin\\s*=\\s*[\"']([^\"']+)[\"']"
+      },
+      "setup": [
+        {
+          "write": "local.properties",
+          "lines": [
+            "# written by the lab kit",
+            "fatal_warnings=false",
+            "enable_coverage=false"
+          ]
+        }
+      ],
+      "common": {
+        "patch": "patches/ankidroid-k1compat.patch"
+      }
+    },
+    {
+      "id": "pocketcasts",
+      "name": "Pocket Casts",
+      "repo": "https://github.com/Automattic/pocket-casts-android.git",
+      "commit": "007f23c1c977f1cd07855981381778c35dc1f5bf",
+      "task": ":app:assembleDebug",
+      "tool": "ksp",
+      "comparisons": [
+        "k1k2",
+        "kaptksp"
+      ],
+      "cross_machine": false,
+      "change_file": "modules/services/preferences/src/main/java/au/com/shiftyjelly/pocketcasts/preferences/Settings.kt",
+      "kotlin_version": {
+        "file": "gradle/libs.versions.toml",
+        "regex": "^kotlin\\s*=\\s*[\"']([^\"']+)[\"']"
+      },
+      "setup": [],
+      "common": {},
+      "convert": {
+        "status": "draft",
+        "to": "kapt",
+        "edits": [
+          {
+            "glob": "**/build.gradle.kts",
+            "find": "^    alias\\(libs\\.plugins\\.ksp\\)\\n",
+            "replace": "    id(\"com.android.legacy-kapt\")\n",
+            "why": "37 modules: KSP plugin to the Android plugin's kapt",
+            "count": 37
+          },
+          {
+            "glob": "**/build.gradle.kts",
+            "find": "^(\\s+)ksp\\(libs\\.",
+            "replace": "\\1kapt(libs.",
+            "why": "83 processor dependencies via kapt",
+            "count": 83
+          },
+          {
+            "file": "build.gradle.kts",
+            "find": "^import com\\.google\\.devtools\\.ksp\\.gradle\\.KspExtension\\nimport com\\.google\\.devtools\\.ksp\\.gradle\\.KspGradleSubplugin\\n",
+            "replace": "",
+            "why": "root script: drop KSP imports",
+            "count": 1
+          },
+          {
+            "file": "build.gradle.kts",
+            "find": "    plugins\\.withType<KspGradleSubplugin>\\(\\)\\.configureEach \\{\\n        configure<KspExtension> \\{\\n            arg\\(\"skipPrivatePreviews\", \"true\"\\)\\n        \\}\\n    \\}\\n",
+            "replace": "    plugins.withId(\"com.android.legacy-kapt\") {\n        configure<org.jetbrains.kotlin.gradle.plugin.KaptExtension> {\n            correctErrorTypes = true\n        }\n    }\n",
+            "why": "root script: KSP argument block to kapt settings",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "repo": "https://github.com/wikimedia/apps-android-wikipedia.git",
+      "commit": "07f0155b3a146283127c166f456f67e35ed39d2e",
+      "task": ":app:assembleDevDebug",
+      "tool": "ksp",
+      "comparisons": [
+        "k1k2",
+        "kaptksp"
+      ],
+      "cross_machine": false,
+      "change_file": "app/src/main/java/org/wikipedia/Constants.kt",
+      "kotlin_version": {
+        "file": "gradle/libs.versions.toml",
+        "regex": "^kotlinStdlibJdk8\\s*=\\s*[\"']([^\"']+)[\"']"
+      },
+      "setup": [],
+      "common": {
+        "patch": "patches/wikipedia-k1compat.patch"
+      },
+      "convert": {
+        "status": "draft",
+        "to": "kapt",
+        "edits": [
+          {
+            "file": "app/build.gradle",
+            "find": "^    id 'com\\.google\\.devtools\\.ksp'\\n",
+            "replace": "    id 'com.android.legacy-kapt'\n",
+            "why": "app: KSP plugin to the Android plugin's kapt",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle",
+            "find": "^ksp \\{\\n    arg\\(\"room\\.schemaLocation\", \"\\$projectDir/schemas\"\\)\\n\\}\\n",
+            "replace": "kapt {\n    arguments {\n        arg(\"room.schemaLocation\", \"$projectDir/schemas\")\n    }\n}\n",
+            "why": "Room schema location",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle",
+            "find": "^(\\s+)ksp (libs\\.androidx\\.room\\.compiler)",
+            "replace": "\\1kapt \\2",
+            "why": "Room compiler via kapt",
+            "count": 1
+          },
+          {
+            "file": "analytics/testkitchen/build.gradle",
+            "find": "^    id 'com\\.google\\.devtools\\.ksp'\\n",
+            "replace": "",
+            "why": "module applies KSP without a processor",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "kickstarter",
+      "name": "Kickstarter",
+      "repo": "https://github.com/kickstarter/android-oss.git",
+      "commit": "773ac7421fb6f70ec95bcc0ac6cfb99e942ce329",
+      "task": ":app:assembleInternalDebug",
+      "tool": "kapt",
+      "comparisons": [
+        "k1k2",
+        "kaptksp"
+      ],
+      "cross_machine": false,
+      "change_file": "app/src/main/java/com/kickstarter/libs/Environment.kt",
+      "kotlin_version": {
+        "file": "build.gradle",
+        "regex": "ext\\.kotlin_version\\s*=\\s*[\"']([^\"']+)[\"']"
+      },
+      "setup": [
+        {
+          "copy": [
+            "app/src/main/java/com/kickstarter/libs/utils/Secrets.java.example",
+            "app/src/main/java/com/kickstarter/libs/utils/Secrets.java"
+          ]
+        },
+        {
+          "copy": [
+            "config/fabric.properties.example",
+            "app/fabric.properties"
+          ]
+        },
+        {
+          "copy": [
+            "config/firebase.properties.example",
+            "app/firebase.properties"
+          ]
+        },
+        {
+          "copy": [
+            "config/WebViewJavascriptInterface.java",
+            "app/src/main/java/com/kickstarter/libs/WebViewJavascriptInterface.java"
+          ]
+        },
+        {
+          "copy": [
+            "lab:overlays/kickstarter/KSWebViewClient.java",
+            "app/src/main/java/com/kickstarter/services/KSWebViewClient.java"
+          ]
+        },
+        {
+          "copy": [
+            "app/signing.gradle.example",
+            "app/signing.gradle"
+          ]
+        },
+        {
+          "copy": [
+            "app/debug.keystore",
+            "app/kickstarter.keystore"
+          ],
+          "optional": true
+        },
+        {
+          "mkdir": "app/src/main/assets/www"
+        },
+        {
+          "copy": [
+            "config/externalDebug/google-services.example.json",
+            "app/src/externalDebug/google-services.json"
+          ]
+        },
+        {
+          "copy": [
+            "config/externalRelease/google-services.example.json",
+            "app/src/externalRelease/google-services.json"
+          ]
+        },
+        {
+          "copy": [
+            "config/internalDebug/google-services.example.json",
+            "app/src/internalDebug/google-services.json"
+          ]
+        },
+        {
+          "copy": [
+            "config/internalRelease/google-services.example.json",
+            "app/src/internalRelease/google-services.json"
+          ]
+        },
+        {
+          "copy": [
+            "config/regressionDebug/google-services.example.json",
+            "app/src/regressionDebug/google-services.json"
+          ]
+        },
+        {
+          "copy": [
+            "config/regressionRelease/google-services.example.json",
+            "app/src/regressionRelease/google-services.json"
+          ]
+        }
+      ],
+      "common": {
+        "patch": "patches/kickstarter-k1compat.patch"
+      },
+      "convert": {
+        "status": "draft",
+        "to": "ksp",
+        "edits": [
+          {
+            "file": "build.gradle",
+            "find": "^(\\s+)classpath \"org\\.jetbrains\\.kotlin:kotlin-gradle-plugin:\\$kotlin_version\"\\n",
+            "replace": "\\1classpath \"org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version\"\n\\1classpath \"com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.1.21-2.0.1\"\n",
+            "why": "add the KSP Gradle plugin for Kotlin 2.1.21",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle",
+            "find": "^apply plugin: 'kotlin-kapt'\\n",
+            "replace": "apply plugin: 'com.google.devtools.ksp'\n",
+            "why": "kapt plugin to KSP",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle",
+            "find": "^(\\s+)kapt (\"com\\.google\\.dagger:dagger-compiler:\\$dagger_version\")",
+            "replace": "\\1ksp \\2",
+            "why": "Dagger compiler via KSP",
+            "count": 1
+          },
+          {
+            "file": "app/build.gradle",
+            "find": "^(\\s+)annotationProcessor \"com\\.github\\.bumptech\\.glide:compiler:\\$glide_version\"\\n\\s+kapt \"com\\.github\\.bumptech\\.glide:compiler:\\$glide_version\"\\n",
+            "replace": "\\1ksp \"com.github.bumptech.glide:ksp:$glide_version\"\n",
+            "why": "Glide ships a separate KSP processor artifact",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "fossifygallery",
+      "name": "Fossify Gallery",
+      "repo": "https://github.com/FossifyOrg/Gallery.git",
+      "commit": "5150f1e5466e701a905af63cc0f73d0fb74c2d55",
+      "task": ":app:assembleFossDebug",
+      "tool": "ksp",
+      "comparisons": [
+        "k1k2"
+      ],
+      "cross_machine": false,
+      "change_file": "app/src/main/kotlin/org/fossify/gallery/models/ThumbnailItem.kt",
+      "kotlin_version": {
+        "file": "gradle/libs.versions.toml",
+        "regex": "^gradlePlugins-agp\\s*=\\s*[\"']([^\"']+)[\"']",
+        "note": "The catalog's kotlin entry is unused; Kotlin comes with the Android Gradle plugin (2.2.10 with AGP 9.2.1)."
+      },
+      "setup": [],
+      "common": {}
+    },
+    {
+      "id": "owncloud",
+      "name": "ownCloud",
+      "repo": "https://github.com/owncloud/android.git",
+      "commit": "4b222e369fb52ae75f1130eec3f247630e7fae11",
+      "task": ":owncloudApp:assembleOriginalDebug",
+      "tool": "ksp",
+      "comparisons": [
+        "k1k2",
+        "kaptksp"
+      ],
+      "cross_machine": true,
+      "change_file": "owncloudDomain/src/main/java/com/owncloud/android/domain/BaseUseCaseWithResult.kt",
+      "kotlin_version": {
+        "file": "gradle/libs.versions.toml",
+        "regex": "^kotlin\\s*=\\s*[\"']([^\"']+)[\"']"
+      },
+      "setup": [],
+      "common": {},
+      "convert": {
+        "status": "draft",
+        "to": "kapt",
+        "edits": [
+          {
+            "file": "build.gradle",
+            "find": "^    apply plugin: \"com\\.google\\.devtools\\.ksp\"\\n",
+            "replace": "",
+            "why": "root: KSP is no longer applied to every module",
+            "count": 1
+          },
+          {
+            "file": "owncloudApp/build.gradle",
+            "find": "^apply plugin: 'com\\.google\\.devtools\\.ksp'\\n",
+            "replace": "",
+            "why": "app module has no processor",
+            "count": 1
+          },
+          {
+            "file": "owncloudComLibrary/build.gradle",
+            "find": "^apply plugin: 'com\\.google\\.devtools\\.ksp'\\n",
+            "replace": "apply plugin: 'com.android.legacy-kapt'\n",
+            "why": "library: kapt",
+            "count": 1
+          },
+          {
+            "file": "owncloudComLibrary/build.gradle",
+            "find": "^(\\s+)ksp (libs\\.)",
+            "replace": "\\1kapt \\2",
+            "why": "Moshi codegen via kapt",
+            "count": 1
+          },
+          {
+            "file": "owncloudData/build.gradle",
+            "find": "^apply plugin: 'com\\.google\\.devtools\\.ksp'\\n",
+            "replace": "apply plugin: 'com.android.legacy-kapt'\n",
+            "why": "data module: kapt",
+            "count": 1
+          },
+          {
+            "file": "owncloudData/build.gradle",
+            "find": "^(\\s+)ksp (libs\\.)",
+            "replace": "\\1kapt \\2",
+            "why": "Room and Moshi via kapt",
+            "count": 2
+          },
+          {
+            "file": "owncloudData/build.gradle",
+            "find": "^        ksp \\{\\n            arg\\(\"room\\.schemaLocation\", \"\\$projectDir/schemas\"\\)\\n        \\}\\n",
+            "replace": "",
+            "why": "move the Room argument out of defaultConfig",
+            "count": 1
+          },
+          {
+            "file": "owncloudData/build.gradle",
+            "find": "\\Z",
+            "replace": "\nkapt {\n    arguments {\n        arg(\"room.schemaLocation\", \"$projectDir/schemas\")\n    }\n}\n",
+            "why": "Room schema location for kapt",
+            "count": 1,
+            "flags": "s"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ankidroid_vendor",
+      "name": "AnkiDroid (two-release design)",
+      "source": "ankidroid",
+      "repo": "https://github.com/ankidroid/Anki-Android.git",
+      "commit": "302ffdcfb7100af7d2c882acecb61ba5973441e9",
+      "release_old_commit": "4cfb4afbb0c1d1fd328f277d07f7200b344207aa",
+      "task": ":AnkiDroid:assemblePlayDebug",
+      "tool": "none",
+      "comparisons": [
+        "release"
+      ],
+      "cross_machine": false,
+      "change_file": "AnkiDroid/src/main/java/com/ichi2/libanki/Collection.kt",
+      "kotlin_version": {
+        "file": "gradle/libs.versions.toml",
+        "regex": "^kotlin\\s*=\\s*[\"']([^\"']+)[\"']"
+      },
+      "setup": [
+        {
+          "write": "local.properties",
+          "lines": [
+            "# written by the lab kit",
+            "fatal_warnings=false",
+            "enable_coverage=false"
+          ]
+        }
+      ],
+      "common": {},
+      "note": "Kotlin 1.9.24 at the old commit against Kotlin 2.0.0 at the next commit, as in the JetBrains benchmark. The newer commit also updates other dependencies."
+    }
+  ]
+}

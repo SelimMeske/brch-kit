@@ -1,0 +1,23 @@
+{
+  "server": {
+    "description": "Dedicated bare-metal server; all projects",
+    "projects": "all",
+    "dedicated": true,
+    "cold": true,
+    "max_load_before_block": 1.0
+  },
+  "laptop": {
+    "description": "The author's laptop (Apple M3, 24 GB); the cross-machine projects",
+    "projects": "cross_machine",
+    "dedicated": false,
+    "cold": true,
+    "max_load_before_block": 2.0
+  },
+  "ci": {
+    "description": "GitHub-hosted runner (ubuntu-24.04); the cross-machine projects",
+    "projects": "cross_machine",
+    "dedicated": true,
+    "cold": true,
+    "max_load_before_block": 2.0
+  }
+}

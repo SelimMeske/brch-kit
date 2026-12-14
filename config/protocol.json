@@ -1,0 +1,34 @@
+{
+  "study": "k2-ksp-build-time",
+  "java_major": 21,
+  "seed": 20261214,
+
+  "sessions": 3,
+  "sessions_on_different_days": true,
+  "warmups": 10,
+  "measured_per_block": 10,
+  "scenarios": ["clean", "abi", "nonabi", "uptodate"],
+  "cold": {"enabled": true, "warmups": 1, "measured_per_block": 7},
+
+  "offline": true,
+  "gradle_args": [
+    "--no-build-cache",
+    "--no-configuration-cache",
+    "-Dorg.gradle.isolated-projects=false",
+    "-Dorg.gradle.unsafe.isolated-projects=false",
+    "-Pkotlin.daemon.useFallbackStrategy=false"
+  ],
+
+  "cooldown_seconds": 15,
+  "max_cooldown_seconds": 180,
+  "build_timeout_minutes": 30,
+  "verify_timeout_minutes": 90,
+  "block_attempts": 2,
+  "min_free_disk_gb": 25,
+
+  "profiler": {
+    "version": "0.26.0",
+    "url": "https://github.com/gradle/gradle-profiler/releases/download/v0.26.0/gradle-profiler-0.26.0.zip",
+    "sha256": "c573cdaffac8ecfa60cdd0624274511f46cbdde77fbba39ce35eae0fae7c9877"
+  }
+}

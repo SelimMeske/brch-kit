@@ -1,0 +1,77 @@
+// Init script applied to EVERY build of the study, in every variant.
+//
+//   -Plab.compiler=k1   select the previous compiler: language and API version 1.9 on all Kotlin compile tasks
+//   -Plab.compiler=k2   (default) leave the project's own language version, which is the K2 compiler
+//
+// In both variants the script also switches "all warnings as errors" off. With K1 the
+// compiler prints a deprecation warning for language version 1.9, and some projects turn
+// warnings into errors; switching the flag off in both variants keeps them comparable.
+//
+// The script changes nothing else. Whether it took effect is checked after every build:
+// the Kotlin build report records the language version of each compile task.
+
+def labCompiler = (gradle.startParameter.projectProperties.get('lab.compiler') ?: 'k2').toString()
+def labKeepWerror = (gradle.startParameter.projectProperties.get('lab.keepWerror') ?: 'false').toString() == 'true'
+
+def labKotlinVersion = { Object holder ->
+    // The enum lives in the Kotlin Gradle plugin, which the init script cannot import.
+    def cls = holder.getClass().getClassLoader().loadClass('org.jetbrains.kotlin.gradle.dsl.KotlinVersion')
+    return cls.getField('KOTLIN_1_9').get(null)
+}
+
+def labConfigure = { Object target ->
+    // target is a Kotlin compile task or the project's `kotlin` extension
+    def co = null
+    try {
+        co = target.compilerOptions
+    } catch (Throwable ignored) {
+        return false
+    }
+    if (co == null) return false
+    def touched = false
+    try {
+        if (!labKeepWerror) {
+            co.allWarningsAsErrors.set(false)
+            touched = true
+        }
+    } catch (Throwable ignored) { }
+    if (labCompiler == 'k1') {
+        try {
+            def v = labKotlinVersion(target)
+            co.languageVersion.set(v)
+            co.apiVersion.set(v)
+            touched = true
+        } catch (Throwable t) {
+            println "LAB-INIT: could not set language version on ${target}: ${t}"
+        }
+        try {
+            // Only a task's own argument list is extended; the extension list feeds the tasks anyway.
+            if (target instanceof org.gradle.api.Task) {
+                co.freeCompilerArgs.add('-Xsuppress-version-warnings')
+            }
+        } catch (Throwable ignored) { }
+    }
+    return touched
+}
+
+// Only the project itself is touched. Build logic that the project compiles for its own
+// build scripts (buildSrc, included builds such as build-logic) keeps its settings.
+if (gradle.parent == null) {
+    // Runs after every build script and every afterEvaluate callback, so these settings
+    // are applied last and win over values the project sets itself.
+    gradle.projectsEvaluated {
+        gradle.allprojects { p ->
+            def ext = p.extensions.findByName('kotlin')
+            if (ext != null) {
+                labConfigure(ext)
+            }
+            p.tasks.configureEach { t ->
+                def n = t.getClass().getName()
+                if (n.contains('Kotlin') || n.contains('Ksp') || n.contains('Kapt')) {
+                    labConfigure(t)
+                }
+            }
+        }
+        println "LAB-INIT: compiler=${labCompiler} keepWerror=${labKeepWerror}"
+    }
+}

@@ -1,0 +1,66 @@
+# Measurements on GitHub-hosted runners (the "ci" machine of the study).
+#
+# Copy this file to .github/workflows/measure.yml in the repository that holds the kit.
+# Start it by hand (Actions > measure > Run workflow) once per session, on three different
+# days, with session = 1, 2 and 3.
+#
+# Every job measures one project, one comparison and one scenario. Both variants of the
+# comparison run in the same job, so they always share the same virtual machine.
+name: measure
+
+on:
+  workflow_dispatch:
+    inputs:
+      session:
+        description: "Session number (1, 2 or 3; one per day)"
+        required: true
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: ${{ matrix.project }} ${{ matrix.comparison }} ${{ matrix.scenario }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [nowinandroid, tusky, owncloud]
+        comparison: [k1k2, kaptksp]
+        scenario: [clean, abi, nonabi, uptodate, clean_cold]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configure the kit
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          ./lab init --machine ci --java-home "$JAVA_HOME" --android-home "$ANDROID_HOME"
+
+      - name: Verify the two variants (downloads dependencies)
+        run: ./lab pilot ${{ matrix.project }} --verify-only --comparison ${{ matrix.comparison }}
+
+      - name: Measure
+        run: >
+          ./lab run ${{ matrix.project }}
+          --session ${{ inputs.session }}
+          --scenario ${{ matrix.scenario }}
+          --comparison ${{ matrix.comparison }}
+          --no-wait
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-s${{ inputs.session }}-${{ matrix.project }}-${{ matrix.comparison }}-${{ matrix.scenario }}
+          path: |
+            data/raw/ci
+            data/pilot/ci
+          retention-days: 60
+          if-no-files-found: warn

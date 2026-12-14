@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Launcher:  ./lab <command> [options]     (./lab --help lists the commands)
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PY="${LAB_PYTHON:-python3}"
+if ! command -v "$PY" >/dev/null 2>&1; then
+  echo "python3 not found. Install Python 3.9 or newer." >&2
+  exit 1
+fi
+cd "$HERE"
+export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONDONTWRITEBYTECODE=1
+# On a Mac, keep the machine awake while builds run.
+if [[ "$(uname)" == "Darwin" && ( "${1:-}" == "run" || "${1:-}" == "pilot" ) ]] && command -v caffeinate >/dev/null 2>&1; then
+  exec caffeinate -dims "$PY" -m labkit.cli "$@"
+fi
+exec "$PY" -m labkit.cli "$@"

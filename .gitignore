@@ -1,0 +1,12 @@
+# machine-specific settings and everything the kit produces
+config/local.json
+work/
+data/
+__pycache__/
+*.pyc
+.venv/
+tests/initscript/.gradle/
+tests/initscript/build/
+tests/initscript/buildSrc/.gradle/
+tests/initscript/buildSrc/build/
+tests/initscript/sub/build/

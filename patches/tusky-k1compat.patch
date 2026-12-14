@@ -1,0 +1,32 @@
+diff --git a/app/src/main/java/com/keylesspalace/tusky/components/compose/ComposeActivity.kt b/app/src/main/java/com/keylesspalace/tusky/components/compose/ComposeActivity.kt
+index fbdae1ea..54dd826a 100644
+--- a/app/src/main/java/com/keylesspalace/tusky/components/compose/ComposeActivity.kt
++++ b/app/src/main/java/com/keylesspalace/tusky/components/compose/ComposeActivity.kt
+@@ -324,7 +324,7 @@ class ComposeActivity :
+         }
+ 
+         if (!composeOptions?.scheduledAt.isNullOrEmpty()) {
+-            binding.composeScheduleView.setDateTime(composeOptions.scheduledAt)
++            binding.composeScheduleView.setDateTime(composeOptions!!.scheduledAt)
+         }
+ 
+         setupLanguageSpinner(getInitialLanguages(composeOptions?.language, activeAccount))
+diff --git a/app/src/main/java/com/keylesspalace/tusky/components/systemnotifications/NotificationService.kt b/app/src/main/java/com/keylesspalace/tusky/components/systemnotifications/NotificationService.kt
+index 9243ee0d..b046ab15 100644
+--- a/app/src/main/java/com/keylesspalace/tusky/components/systemnotifications/NotificationService.kt
++++ b/app/src/main/java/com/keylesspalace/tusky/components/systemnotifications/NotificationService.kt
+@@ -507,12 +507,12 @@ class NotificationService @Inject constructor(
+         when (notification.type) {
+             Notification.Type.Follow, Notification.Type.FollowRequest, Notification.Type.SignUp -> return "@" + notification.account.username
+             Notification.Type.Mention, Notification.Type.Favourite, Notification.Type.Reblog, Notification.Type.Status -> return if (!notification.status?.spoilerText.isNullOrEmpty() && !alwaysOpenSpoiler) {
+-                notification.status.spoilerText
++                notification.status!!.spoilerText
+             } else {
+                 notification.status?.content?.parseAsMastodonHtml()?.toString()
+             }
+             Notification.Type.Poll -> if (!notification.status?.spoilerText.isNullOrEmpty() && !alwaysOpenSpoiler) {
+-                return notification.status.spoilerText
++                return notification.status!!.spoilerText
+             } else {
+                 val poll = notification.status?.poll ?: return null
+ 
