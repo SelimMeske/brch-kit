@@ -53,6 +53,13 @@
           },
           {
             "file": "build-logic/convention/src/main/kotlin/AndroidRoomConventionPlugin.kt",
+            "find": "^            apply\\(plugin = \"com\\.android\\.legacy-kapt\"\\)\\n",
+            "replace": "            apply(plugin = \"com.android.legacy-kapt\")\n            // lab: the Room Gradle plugin does not pass its schema directory to the Android plugin's kapt\n            extensions.configure<org.jetbrains.kotlin.gradle.plugin.KaptExtension> {\n                arguments { arg(\"room.schemaLocation\", \"$projectDir/schemas\") }\n            }\n",
+            "why": "Room schema location as a kapt argument: the Room Gradle plugin does not configure the tasks of com.android.legacy-kapt",
+            "count": 1
+          },
+          {
+            "file": "build-logic/convention/src/main/kotlin/AndroidRoomConventionPlugin.kt",
             "find": "            extensions\\.configure<KspExtension> \\{\\n                arg\\(\"room\\.generateKotlin\", \"true\"\\)\\n            \\}\\n\\n",
             "replace": "",
             "why": "room.generateKotlin exists only with KSP",
@@ -162,6 +169,14 @@
             "replace": "      <trusted-artifacts>\n         <trust group=\"com.github.bumptech.glide\" name=\"compiler\"/>\n         <trust group=\"com.google.auto.service\" name=\"auto-service-annotations\"/>\n         <trust group=\"org.jetbrains.kotlin\" name=\"kotlin-annotation-processing.*\" regex=\"true\"/>\n",
             "why": "dependency verification: trust the artifacts that only the kapt variant downloads",
             "count": 1
+          },
+          {
+            "file": "gradle.properties",
+            "find": "\\Z",
+            "replace": "# lab: kapt variant. Moshi's kapt code generator (1.15.2) cannot read the Kotlin metadata of the\n# stubs of the new kapt (\"Could not parse metadata\"); the previous kapt generates the stubs.\nkapt.use.k2=false\n",
+            "why": "previous kapt for the stubs: Moshi 1.15.2 fails on the new kapt, confirmed with --stacktrace (decision of 16 December 2026)",
+            "count": 1,
+            "flags": "s"
           }
         ]
       }
@@ -254,8 +269,8 @@
           {
             "file": "build.gradle.kts",
             "find": "    plugins\\.withType<KspGradleSubplugin>\\(\\)\\.configureEach \\{\\n        configure<KspExtension> \\{\\n            arg\\(\"skipPrivatePreviews\", \"true\"\\)\\n        \\}\\n    \\}\\n",
-            "replace": "    plugins.withId(\"com.android.legacy-kapt\") {\n        configure<org.jetbrains.kotlin.gradle.plugin.KaptExtension> {\n            correctErrorTypes = true\n        }\n    }\n",
-            "why": "root script: KSP argument block to kapt settings",
+            "replace": "    pluginManager.withPlugin(\"com.android.legacy-kapt\") {\n        // lab: the Android plugin creates the kapt extension in its own callback for this plugin,\n        // which runs after this one; set the option once the module's build file is evaluated\n        afterEvaluate {\n            configure<org.jetbrains.kotlin.gradle.plugin.KaptExtension> {\n                correctErrorTypes = true\n            }\n        }\n    }\n",
+            "why": "root script: KSP argument block to kapt settings (no processor of the project reads skipPrivatePreviews)",
             "count": 1
           }
         ]
