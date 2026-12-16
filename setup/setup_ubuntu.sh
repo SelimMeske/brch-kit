@@ -6,7 +6,8 @@
 # Installs: git, tmux, Python, Temurin JDK 21 and 17, the Android SDK command-line tools
 # (licences accepted), the Python packages for the analysis, and optionally R with lme4.
 # It also switches the CPU to the "performance" governor and stops the automatic system
-# updates, so that nothing else works on the machine during measurements.
+# updates and the scheduled disk jobs (RAID check, SSD trim), so that nothing else works on
+# the machine during measurements.
 #
 # Safe to run again: every step checks whether it is already done.
 set -euo pipefail
@@ -92,6 +93,13 @@ for unit in apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service;
   $SUDO systemctl disable --now "$unit" >/dev/null 2>&1 || true
 done
 echo "Automatic updates stopped (apt-daily timers, unattended-upgrades)."
+# Background disk work that would land in the middle of a session: the monthly software-RAID
+# check (reads both drives for hours; mdcheck_continue resumes it) and the weekly SSD trim.
+# Units that do not exist on this machine are skipped. Undo with: systemctl enable --now <unit>
+for unit in mdcheck_start.timer mdcheck_continue.timer fstrim.timer; do
+  $SUDO systemctl disable --now "$unit" >/dev/null 2>&1 || true
+done
+echo "Scheduled disk jobs stopped (RAID check, SSD trim)."
 
 say "Configure the kit"
 cd "$KIT"
