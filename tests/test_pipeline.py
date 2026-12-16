@@ -107,7 +107,7 @@ def main() -> int:
 
     import fake_gradle_profiler as fake
     from labkit import collect, findcommit, pilot, runner, workspace
-    from labkit.config import Lab
+    from labkit.config import Cfg, Lab
 
     repos = tmp / "repos"
     c_alpha = make_repo(repos, "alpha", fake.PROJECTS["alpha"]["modules"], True, False)
@@ -185,6 +185,12 @@ def main() -> int:
     check("two-release cfgs are verified", by[("beta_release", f"k1-ksp@{c_beta['c1'][:8]}")]["built"] and by[("beta_release", f"k2-ksp@{c_beta['c2'][:8]}")]["built"])
 
     print("\n3. Commit search for beta")
+    # A probe builds the project's own code: verification must not put the common changes back.
+    probe_cfg = Cfg("alpha", "k1", "ksp", c_alpha["head"], converted=False, shared_commit=False)
+    workspace.prepare(lab, probe_cfg, force=True, skip_common=True)
+    pilot.verify_cfg(lab, probe_cfg, tmp / "probe-verify")
+    check("verification keeps a probe's working copy without the common changes", "x!!.length" not in (lab.wc_path(probe_cfg) / change).read_text())
+    workspace.remove(lab, probe_cfg)
     found = findcommit.find(lab, "beta", apply=True)
     check("newest commit that K1 builds is found", found.get("found") == c_beta["c5"], f"{found.get('found')} expected {c_beta['c5']}; probes {[(p['commit'][:6], p['verdict']) for p in found['probes']]}")
     lab = Lab(root)

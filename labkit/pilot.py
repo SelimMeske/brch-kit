@@ -123,7 +123,10 @@ def verify_cfg(lab: Lab, cfg: Cfg, out_dir: Path, extra_args: Optional[List[str]
     result: Dict[str, Any] = {"project": cfg.project, "cfg": cfg.wc_name, "commit": cfg.commit, "when": now_iso(),
                               "verify_key": verify_key(lab, cfg)}
     try:
-        wc = workspace.prepare(lab, cfg)
+        # A working copy prepared without the common changes (a probe of the commit search) stays
+        # that way; otherwise its fingerprint differs and prepare() would put the changes back.
+        before = workspace.prepared_info(lab, cfg) or {}
+        wc = workspace.prepare(lab, cfg, skip_common=bool(before.get("skip_common")))
         info = workspace.prepared_info(lab, cfg) or {}
         result["changed_lines_common"] = info.get("changed_lines_common")
         result["changed_lines_total"] = info.get("changed_lines_total")
