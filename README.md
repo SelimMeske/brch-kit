@@ -177,7 +177,7 @@ Rscript analysis/rq3_mixed_models.R data/results
 
 Tested where the kit was written (no Android SDK and no access to Maven repositories there):
 
-- The complete pipeline against simulated builds (`./lab selftest`, 51 checks): preparation,
+- The complete pipeline against simulated builds (`./lab selftest`, 56 checks): preparation,
   patches, conversions, verification, commit search, smoke test, sessions with an injected
   failure, resume, two machines, collection, analysis. The analysis recovers the effects that
   the simulation puts in.
@@ -194,6 +194,31 @@ Not tested, because it needs real Android builds: whether each project builds in
 The second pilot round (`./lab pilot`) is that test. In particular the six kapt/KSP conversions
 and the K1-compatibility patches are drafts written from reading the build files and the error
 messages of the first pilot. `analysis/rq3_mixed_models.R` has not been run (no R available).
+
+## Changes after the first run of `./lab pilot` on the server (16 December 2026)
+
+The first real run built 11 of 24 configurations. These fixes came out of its report:
+
+- Init script: the kapt stub task is no longer given the extra compiler argument. The Kotlin
+  Gradle plugin clears that task's argument list, and adding to it failed the build (Kickstarter
+  with K1). Reproduced and checked with a stand-in task on real Gradle.
+- Pilot check: a module without Kotlin sources has a compile task with no language version;
+  it no longer counts as "wrong compiler" (Pocket Casts).
+- A working copy is rebuilt when its definition changes (config/projects.json, a patch or an
+  overlay file). Before, a changed conversion needed `./lab prepare --force` to take effect.
+- A stored verification result counts only for the exact definition, init script and Gradle
+  arguments it was built with. Every measurement block records a fingerprint of the code and of
+  the init script, and `./lab collect` reports blocks of one configuration that differ.
+- The compiler check now covers the kapt stub task: with K1 it must run at language version
+  1.9 as well. The pilot report shows the stub task's language version.
+- A failed `git clone` is tried again. A conversion may also carry a patch file (`convert.patch`).
+- `./lab selftest` uses the Python in `work/venv` when it exists, so it covers the analysis.
+- Projects: the Android plugin's kapt is declared with a version (four projects); Tusky trusts
+  the kapt-only artifacts in its dependency verification; AnkiDroid's git-hook task is excluded;
+  the two AnkiDroid commits of 2024 lose a publishing plugin whose dependency is gone;
+  Wikipedia's K1 patch has a second line.
+
+None of the project fixes has been built yet; the next pilot run is their test.
 
 ## Licence note
 

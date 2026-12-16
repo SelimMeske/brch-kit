@@ -20,9 +20,9 @@ from typing import Any, Dict, List, Optional
 from . import buildreport, runner, workspace
 from . import machine as mach
 from .config import COLD_SCENARIO, Cfg, Lab
-from .gradle import gradlew_cmd, install_profiler
-from .util import (LabError, fmt_duration, log, md_table, median, now_iso, read_json, run_logged,
-                   tail_text, warn, write_json)
+from .gradle import INIT_SCRIPT, gradle_args, gradlew_cmd, install_profiler
+from .util import (fmt_duration, LabError, log, md_table, median, now_iso, read_json,
+                   run_logged, sha256_file, sha256_text, tail_text, warn, write_json)
 
 
 # ---- verify ---------------------------------------------------------------------------
@@ -41,7 +41,11 @@ def check_reports(lab: Lab, cfg: Cfg, report_dir: Path) -> Dict[str, Any]:
     if chosen is None:
         return {"report_found": False, "problems": ["no Kotlin build report was written"]}
     tasks = chosen["tasks"]
-    compile_tasks = [t for t in tasks if t["kind"] == "kotlin_compile"]
+    all_compile = [t for t in tasks if t["kind"] == "kotlin_compile"]
+    # A module without Kotlin sources still has a compile task; it does no work and the report
+    # records no language version for it. Such tasks say nothing about the compiler in use.
+    compile_tasks = [t for t in all_compile if t["did_work"] or t["language_version"]]
+    no_source = len(all_compile) - len(compile_tasks)
     lvs = sorted({t["language_version"] or "?" for t in compile_tasks})
     kinds: Dict[str, int] = {}
     worked: Dict[str, int] = {}
@@ -60,6 +64,14 @@ def check_reports(lab: Lab, cfg: Cfg, report_dir: Path) -> Dict[str, Any]:
         wrong = [t["task"] for t in compile_tasks if (t["language_version"] or "0").split(".")[0] < "2"]
         if wrong:
             problems.append(f"K2 expected, but {len(wrong)} compile task(s) ran with a language version below 2.0, e.g. {wrong[0]}")
+    # The kapt stub task is a compiler run of its own. With K1 it must use language version 1.9
+    # too; with K2 a project may keep the previous kapt, which is worth a note, not an error.
+    stub_lvs = sorted({t["language_version"] for t in tasks if t["kind"] == "kapt_stubs" and t["did_work"] and t["language_version"]})
+    notes = []
+    if cfg.compiler == "k1" and any(v != "1.9" for v in stub_lvs):
+        problems.append(f"K1 expected, but the kapt stub task ran with language version {', '.join(stub_lvs)}")
+    if cfg.compiler != "k1" and any(v.split(".")[0] < "2" for v in stub_lvs):
+        notes.append(f"the kapt stub task ran with language version {', '.join(stub_lvs)}: kapt uses the previous compiler here")
     has_ksp = worked.get("ksp", 0) > 0
     has_kapt = worked.get("kapt", 0) + worked.get("kapt_stubs", 0) > 0
     if cfg.tool == "ksp" and has_kapt:
@@ -75,7 +87,10 @@ def check_reports(lab: Lab, cfg: Cfg, report_dir: Path) -> Dict[str, Any]:
     return {
         "report_found": True,
         "compile_tasks": len(compile_tasks),
+        "compile_tasks_without_sources": no_source,
         "language_versions": lvs,
+        "stub_language_versions": stub_lvs,
+        "notes": notes,
         "task_kinds": kinds,
         "task_kinds_did_work": worked,
         "kotlin_task_ms": round(sum(t["total_ms"] for t in compile_tasks)),
@@ -85,6 +100,19 @@ def check_reports(lab: Lab, cfg: Cfg, report_dir: Path) -> Dict[str, Any]:
     }
 
 
+def verify_key(lab: Lab, cfg: Cfg) -> str:
+    """Fingerprint of what a verification build checks: the working copy's definition, the init
+    script, the Gradle arguments and the task. A stored result counts only while this is unchanged."""
+    p = lab.pcfg(cfg)
+    args = gradle_args(lab, cfg, Path("REPORTS"), offline=False)
+    return sha256_text("|".join([workspace.recipe_hash(lab, cfg), sha256_file(INIT_SCRIPT), " ".join(args), str(p["task"])]))
+
+
+def _still_valid(lab: Lab, cfg: Cfg, r: Dict[str, Any]) -> bool:
+    return (bool(r.get("built")) and not r.get("checks", {}).get("problems") and r.get("commit") == cfg.commit
+            and r.get("verify_key") == verify_key(lab, cfg))
+
+
 def verify_cfg(lab: Lab, cfg: Cfg, out_dir: Path, extra_args: Optional[List[str]] = None) -> Dict[str, Any]:
     """One online build of one cfg. Never raises for a failed build; the result says what happened."""
     vdir = out_dir / cfg.project / cfg.wc_name.replace("@", "_")
@@ -92,7 +120,8 @@ def verify_cfg(lab: Lab, cfg: Cfg, out_dir: Path, extra_args: Optional[List[str]
         shutil.rmtree(vdir)
     report_dir = vdir / "kotlin-reports"
     report_dir.mkdir(parents=True)
-    result: Dict[str, Any] = {"project": cfg.project, "cfg": cfg.wc_name, "commit": cfg.commit, "when": now_iso()}
+    result: Dict[str, Any] = {"project": cfg.project, "cfg": cfg.wc_name, "commit": cfg.commit, "when": now_iso(),
+                              "verify_key": verify_key(lab, cfg)}
     try:
         wc = workspace.prepare(lab, cfg)
         info = workspace.prepared_info(lab, cfg) or {}
@@ -155,7 +184,7 @@ def verify(lab: Lab, only_projects: Optional[List[str]] = None, only_cfg: Option
             prev = out_dir / pid / cfg.wc_name.replace("@", "_") / "verify.json"
             if prev.exists() and not redo:
                 r = read_json(prev)
-                if r.get("built") and not r.get("checks", {}).get("problems") and r.get("commit") == cfg.commit:
+                if _still_valid(lab, cfg, r):
                     results.append(r)
                     continue
             results.append(verify_cfg(lab, cfg, out_dir))
@@ -168,8 +197,7 @@ def _verified_ok(lab: Lab, cfg: Cfg) -> bool:
     f = lab.pilot_dir / "verify" / cfg.project / cfg.wc_name.replace("@", "_") / "verify.json"
     if not f.exists():
         return False
-    r = read_json(f)
-    return bool(r.get("built")) and not r.get("checks", {}).get("problems") and r.get("commit") == cfg.commit
+    return _still_valid(lab, cfg, read_json(f))
 
 
 def smoke(lab: Lab, only_projects: Optional[List[str]] = None, warmups: int = 1, measured: int = 2) -> List[Dict[str, Any]]:
@@ -305,7 +333,8 @@ def write_report(lab: Lab) -> Path:
     for (pid, wc_name), cfg in current.items():
         f = pdir / "verify" / pid / wc_name.replace("@", "_") / "verify.json"
         r = read_json(f) if f.exists() else None
-        if r is None or r.get("commit") != cfg.commit:
+        if r is None or r.get("commit") != cfg.commit or r.get("verify_key") != verify_key(lab, cfg):
+            # never built, or built before the configuration's definition last changed
             not_run.append(f"{pid}/{wc_name}")
         else:
             verify_results.append(r)
@@ -331,6 +360,9 @@ def write_report(lab: Lab) -> Path:
     if rows:
         lines += [md_table(["Project", "Cfg", "Commit", "Kotlin", "Built", "Language version", "Processing tasks", "Kotlin errors", "Patched lines", "Time", "Result"], rows), ""]
         lines += ["\"Patched lines\" counts the changed lines that every variant of the project shares (the proposal allows about ten).", ""]
+        noted = [(r, n) for r in verify_results for n in r.get("checks", {}).get("notes", [])]
+        if noted:
+            lines += ["Notes:", ""] + [f"- {r['project']} / {r['cfg']}: {n}" for r, n in noted] + [""]
 
     if problems:
         lines += ["## Problems", ""]
@@ -418,6 +450,8 @@ def _tools(ch: Dict[str, Any]) -> str:
     for k, label in (("ksp", "KSP"), ("kapt_stubs", "kapt stubs"), ("kapt", "kapt")):
         if w.get(k):
             parts.append(f"{label} {w[k]}")
+    if ch.get("stub_language_versions"):
+        parts.append("stubs at language version " + ", ".join(ch["stub_language_versions"]))
     return ", ".join(parts) or "none"
 
 

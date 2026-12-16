@@ -11,3 +11,16 @@ index 564aa83f4..125788439 100644
              if (streamConfig == null) {
                  logger.info("No stream config exists for this stream, the event is ignored and dropped.")
                  return
+diff --git a/analytics/testkitchen/src/main/java/org/wikimedia/testkitchen/event/Event.kt b/analytics/testkitchen/src/main/java/org/wikimedia/testkitchen/event/Event.kt
+index 21cc470af..aa6099a88 100644
+--- a/analytics/testkitchen/src/main/java/org/wikimedia/testkitchen/event/Event.kt
++++ b/analytics/testkitchen/src/main/java/org/wikimedia/testkitchen/event/Event.kt
+@@ -18,7 +18,7 @@ class Event {
+     @Transient var clientData: ClientData = ClientData()
+     @Transient var interactionData: InteractionData = InteractionData()
+ 
+-    @SerialName($$"$schema") var schema: String = ""
++    @SerialName("\$schema") var schema: String = ""
+     @SerialName("dt") var timestamp: String? = null
+     val meta: Meta
+ 

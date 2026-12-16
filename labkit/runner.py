@@ -19,9 +19,9 @@ from typing import Any, Dict, List, Optional
 from . import machine as mach
 from . import workspace
 from .config import COLD_SCENARIO, SCENARIOS, Cfg, Lab
-from .gradle import install_profiler, profiler_cmd, scenario_text
-from .util import (LabError, fmt_duration, gzip_file, log, median, now_iso, read_json, run_logged,
-                   tail_text, today, warn, write_json)
+from .gradle import INIT_SCRIPT, install_profiler, profiler_cmd, scenario_text
+from .util import (fmt_duration, gzip_file, LabError, log, median, now_iso, read_json,
+                   run_logged, sha256_file, tail_text, today, warn, write_json)
 
 
 # ---- schedule ----------------------------------------------------------------------
@@ -191,6 +191,7 @@ def run_block(lab: Lab, base_dir: Path, block: Dict[str, Any], attempts: Optiona
 
         was_clean = workspace.ensure_clean(lab, cfg)
         wc = lab.wc_path(cfg)
+        wc_info = workspace.prepared_info(lab, cfg) or {}
         daemons = mach.stop_daemons(kill=dedicated)
         quiet = mach.wait_for_quiet(float(lab.machine_cfg.get("max_load_before_block", 1.0)), float(proto.get("max_cooldown_seconds", 180)))
         time.sleep(float(proto.get("cooldown_seconds", 10)))
@@ -223,6 +224,10 @@ def run_block(lab: Lab, base_dir: Path, block: Dict[str, Any], attempts: Optiona
             "measured_builds": len(measured),
             "kotlin_reports": len(reports),
             "working_copy_was_clean": was_clean,
+            # fingerprints of the code that was built and of the init script, so that later
+            # checks can prove that all blocks of one configuration built the same thing
+            "wc_diff_sha256": wc_info.get("diff_sha256"),
+            "init_script_sha256": sha256_file(INIT_SCRIPT),
             "daemons_before": daemons,
             "cooldown": quiet,
             "state_before": before,

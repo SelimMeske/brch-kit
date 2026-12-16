@@ -46,7 +46,10 @@ def labConfigure = { Object target ->
         }
         try {
             // Only a task's own argument list is extended; the extension list feeds the tasks anyway.
-            if (target instanceof org.gradle.api.Task) {
+            // The kapt stub task is left alone: the Kotlin Gradle plugin clears its list and uses the
+            // compile task's list as the default, so it receives the argument from there. Adding to
+            // its cleared list would leave the property without a value and fail the build.
+            if (target instanceof org.gradle.api.Task && !target.getClass().getName().contains('KaptGenerateStubs')) {
                 co.freeCompilerArgs.add('-Xsuppress-version-warnings')
             }
         } catch (Throwable ignored) { }

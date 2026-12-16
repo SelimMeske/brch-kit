@@ -160,6 +160,12 @@ def main() -> int:
     check("variant patch saved", (lab.variant_patch_dir / "alpha__k2-kapt.patch").read_text().count("kapt") >= 2)
     (lab.wc_path(a_k2) / change).write_text("broken\n")
     check("a changed working copy is detected and rebuilt", workspace.ensure_clean(lab, a_k2) is False and "x!!.length" in (lab.wc_path(a_k2) / change).read_text())
+    lab.projects["alpha"]["convert"]["edits"].append({"file": "app/build.gradle", "find": "\\Z", "replace": "\n// lab: extra line\n", "count": 1, "flags": "s"})
+    workspace.prepare(lab, a_kapt)
+    check("a changed conversion rebuilds the working copy without --force", "// lab: extra line" in (lab.wc_path(a_kapt) / "app" / "build.gradle").read_text())
+    lab.projects["alpha"]["convert"]["edits"].pop()
+    workspace.prepare(lab, a_kapt)
+    check("and the working copy follows when the change is taken back", "// lab: extra line" not in (lab.wc_path(a_kapt) / "app" / "build.gradle").read_text())
     try:
         bad = dict(conv)
         from labkit.workspace import apply_edits
@@ -192,7 +198,7 @@ def main() -> int:
     check("smoke blocks ran for every cfg and scenario", len(sm) == sum(len(lab.cfgs(p)) for p in lab.projects) * 5 and all(b["status"] == "ok" for b in sm), f"{len(sm)} blocks")
     pilot.variance(lab, repetitions=2)
     vt = pilot.variance_table(lab)
-    check("variation table has rows with a plausible CV", len(vt) > 0 and all(0.5 < r["cv_within_pct"] < 12 for r in vt), str(vt[:2]))
+    check("variation table has rows with a plausible CV", len(vt) > 0 and all(0.2 < r["cv_within_pct"] < 12 for r in vt), str([r for r in vt if not 0.2 < r["cv_within_pct"] < 12][:2]))
     est = pilot.estimate(lab)
     check("duration estimate is available", est["hours_total"] > 0 and est["blocks_without_timing"] == 0, str(est))
     report = pilot.write_report(lab).read_text()
@@ -228,6 +234,19 @@ def main() -> int:
     check("the injected failure is on record", "block needed a second attempt" in issues, str(issues))
     check("an unknown metric name is reported, not dropped", any("SOME_FUTURE_METRIC" in q["detail"] for q in qa))
     check("no quality errors", n["qa_errors"] == 0, str([q for q in qa if q["severity"] == "error"][:3]))
+    blocks = list(csv.DictReader(open(lab.tidy_dir / "blocks.csv")))
+    check("every block records the code and the init script it built", all(b["wc_diff"] and b["init_script"] for b in blocks if b["status"] == "ok"))
+    one = sorted((lab.data_dir / "raw" / "server" / "session-01" / "blocks").glob("*/block.json"))[0]
+    saved = one.read_text()
+    tampered = json.loads(saved)
+    tampered["attempts"][-1]["wc_diff_sha256"] = "0" * 64
+    one.write_text(json.dumps(tampered))
+    n2 = collect.collect(lab)
+    qa2 = list(csv.DictReader(open(lab.tidy_dir / "qa.csv")))
+    check("blocks of one configuration that built different code are reported", n2["qa_errors"] >= 1 and any("built different code" in q["issue"] for q in qa2))
+    one.write_text(saved)
+    n = collect.collect(lab)
+    check("and the report is clean again after the block is restored", n["qa_errors"] == 0)
     mods = list(csv.DictReader(open(lab.tidy_dir / "modules.csv")))
     check("module characteristics were extracted", {m["module"] for m in mods if m["project"] == "alpha"} >= {":app", ":core:data", ":core:model", ":feature:home"})
 

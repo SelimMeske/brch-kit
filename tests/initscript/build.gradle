@@ -1,3 +1,4 @@
+import fake.FakeKaptGenerateStubsTask
 import fake.FakeKotlinCompile
 import fake.KotlinExt
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
@@ -15,6 +16,15 @@ allprojects {
         compilerOptions.freeCompilerArgs.add('-Xfoo')
     }
     tasks.register('compileDebugKotlin', FakeKotlinCompile)
+    // like the Kotlin Gradle plugin's kapt stub task: it clears its own argument list and
+    // takes the compile task's list as the default (KaptGenerateStubsConfig.syncOptionsFromCompileTask)
+    tasks.register('kaptGenerateStubsDebugKotlin', FakeKaptGenerateStubsTask) {
+        def compile = tasks.named('compileDebugKotlin', FakeKotlinCompile).get()
+        compilerOptions.languageVersion.convention(compile.compilerOptions.languageVersion)
+        compilerOptions.apiVersion.convention(compile.compilerOptions.apiVersion)
+        compilerOptions.freeCompilerArgs.value((Iterable<String>) null)
+        compilerOptions.freeCompilerArgs.convention(compile.compilerOptions.freeCompilerArgs)
+    }
     afterEvaluate {
         // like a plugin that creates its tasks late
         tasks.register('compileLateKotlin', FakeKotlinCompile)

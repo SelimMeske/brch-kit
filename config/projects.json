@@ -24,6 +24,13 @@
         "to": "kapt",
         "edits": [
           {
+            "file": "build.gradle.kts",
+            "find": "^    alias\\(libs\\.plugins\\.ksp\\) apply false\\n",
+            "replace": "    alias(libs.plugins.ksp) apply false\n    id(\"com.android.legacy-kapt\") version \"9.3.2\" apply false\n",
+            "why": "root: put the Android plugin's kapt on the build classpath (same version as the Android Gradle plugin, 9.3.2)",
+            "count": 1
+          },
+          {
             "file": "build-logic/convention/src/main/kotlin/HiltConventionPlugin.kt",
             "find": "            apply\\(plugin = \"com\\.google\\.devtools\\.ksp\"\\)\\n\\n            dependencies \\{\\n                \"ksp\"\\(libs\\.findLibrary\\(\"hilt\\.compiler\"\\)\\.get\\(\\)\\)\\n                \"ksp\"\\(libs\\.findLibrary\\(\"kotlin\\.metadata\"\\)\\.get\\(\\)\\)\\n            \\}\\n",
             "replace": "            // lab: kapt variant. Android modules use the Android plugin's kapt, JVM modules the Kotlin one.\n            val labKapt = {\n                dependencies {\n                    \"kapt\"(libs.findLibrary(\"hilt.compiler\").get())\n                    \"kapt\"(libs.findLibrary(\"kotlin.metadata\").get())\n                }\n            }\n            pluginManager.withPlugin(\"org.jetbrains.kotlin.jvm\") {\n                apply(plugin = \"org.jetbrains.kotlin.kapt\")\n                labKapt()\n            }\n            pluginManager.withPlugin(\"com.android.base\") {\n                apply(plugin = \"com.android.legacy-kapt\")\n                labKapt()\n            }\n",
@@ -148,6 +155,13 @@
             "replace": "com.github.bumptech.glide:compiler",
             "why": "Glide ships a separate kapt processor artifact",
             "count": 1
+          },
+          {
+            "file": "gradle/verification-metadata.xml",
+            "find": "^      <trusted-artifacts>\\n",
+            "replace": "      <trusted-artifacts>\n         <trust group=\"com.github.bumptech.glide\" name=\"compiler\"/>\n         <trust group=\"com.google.auto.service\" name=\"auto-service-annotations\"/>\n         <trust group=\"org.jetbrains.kotlin\" name=\"kotlin-annotation-processing.*\" regex=\"true\"/>\n",
+            "why": "dependency verification: trust the artifacts that only the kapt variant downloads",
+            "count": 1
           }
         ]
       }
@@ -158,6 +172,10 @@
       "repo": "https://github.com/ankidroid/Anki-Android.git",
       "commit": "4d6658b2ad50a15c0f2de091333e254608e43b21",
       "task": ":AnkiDroid:assemblePlayDebug",
+      "gradle_args": [
+        "-x",
+        ":AnkiDroid:installGitHook"
+      ],
       "tool": "none",
       "comparisons": [
         "k1k2"
@@ -205,6 +223,13 @@
         "status": "draft",
         "to": "kapt",
         "edits": [
+          {
+            "file": "build.gradle.kts",
+            "find": "^    alias\\(libs\\.plugins\\.ksp\\) apply false\\n",
+            "replace": "    alias(libs.plugins.ksp) apply false\n    id(\"com.android.legacy-kapt\") version \"9.3.2\" apply false\n",
+            "why": "root: put the Android plugin's kapt on the build classpath (same version as the Android Gradle plugin, 9.3.2)",
+            "count": 1
+          },
           {
             "glob": "**/build.gradle.kts",
             "find": "^    alias\\(libs\\.plugins\\.ksp\\)\\n",
@@ -261,6 +286,13 @@
         "status": "draft",
         "to": "kapt",
         "edits": [
+          {
+            "file": "build.gradle.kts",
+            "find": "^    alias\\(libs\\.plugins\\.ksp\\.plugin\\) apply false\\n",
+            "replace": "    alias(libs.plugins.ksp.plugin) apply false\n    id(\"com.android.legacy-kapt\") version \"9.3.2\" apply false\n",
+            "why": "root: put the Android plugin's kapt on the build classpath (same version as the Android Gradle plugin, 9.3.2)",
+            "count": 1
+          },
           {
             "file": "app/build.gradle",
             "find": "^    id 'com\\.google\\.devtools\\.ksp'\\n",
@@ -476,6 +508,13 @@
         "edits": [
           {
             "file": "build.gradle",
+            "find": "^        classpath libs\\.kotlin\\.gradlePlugin\\n",
+            "replace": "        classpath libs.kotlin.gradlePlugin\n        classpath \"com.android.legacy-kapt:com.android.legacy-kapt.gradle.plugin:9.2.1\"\n",
+            "why": "root: put the Android plugin's kapt on the build classpath (same version as the Android Gradle plugin, 9.2.1)",
+            "count": 1
+          },
+          {
+            "file": "build.gradle",
             "find": "^    apply plugin: \"com\\.google\\.devtools\\.ksp\"\\n",
             "replace": "",
             "why": "root: KSP is no longer applied to every module",
@@ -542,6 +581,10 @@
       "commit": "302ffdcfb7100af7d2c882acecb61ba5973441e9",
       "release_old_commit": "4cfb4afbb0c1d1fd328f277d07f7200b344207aa",
       "task": ":AnkiDroid:assemblePlayDebug",
+      "gradle_args": [
+        "-x",
+        ":AnkiDroid:installGitHook"
+      ],
       "tool": "none",
       "comparisons": [
         "release"
@@ -562,7 +605,24 @@
           ]
         }
       ],
-      "common": {},
+      "common": {
+        "edits": [
+          {
+            "file": "AnkiDroid/build.gradle",
+            "find": "^    alias\\(libs\\.plugins\\.amazonappstorepublisher\\)\\n",
+            "replace": "",
+            "why": "remove the Amazon store publishing plugin: its dependency kotlinx-serialization-runtime 0.11.0 can no longer be downloaded",
+            "count": 1
+          },
+          {
+            "file": "AnkiDroid/build.gradle",
+            "find": "^amazon \\{\\n(?:    .*\\n){4}\\}\\n\\n",
+            "replace": "",
+            "why": "remove the settings block of that plugin",
+            "count": 1
+          }
+        ]
+      },
       "note": "Kotlin 1.9.24 at the old commit against Kotlin 2.0.0 at the next commit, as in the JetBrains benchmark. The newer commit also updates other dependencies."
     }
   ]

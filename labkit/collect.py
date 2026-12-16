@@ -25,7 +25,7 @@ PHASE_COLS = ["init_ms", "analysis_ms", "ir_translation_ms", "ir_lowering_ms", "
 
 BLOCK_COLS = ["machine", "session", "block_id", "order", "project", "cfg", "wc", "compiler", "tool", "commit", "scenario",
               "position_in_cell", "warmups", "iterations", "status", "started", "ended", "seconds", "attempts", "gradle",
-              "load_before", "load_after", "temp_before_c", "temp_after_c", "working_copy_was_clean", "cpu_model", "java_version"]
+              "load_before", "load_after", "temp_before_c", "temp_after_c", "working_copy_was_clean", "wc_diff", "init_script", "cpu_model", "java_version"]
 BUILD_COLS = ["build_id", "machine", "session", "block_id", "project", "cfg", "wc", "compiler", "tool", "scenario", "phase",
               "iteration", "total_ms", "report_matched", "lv_ok", "all_tasks_ms", "kotlin_compile_ms", "kotlin_tasks_run",
               "ksp_ms", "kapt_stubs_ms", "kapt_ms", "processing_ms", "java_compile_ms", "other_tasks_ms"] + PHASE_COLS
@@ -56,7 +56,7 @@ def collect_block(lab: Lab, machine: str, session: str, bdir: Path, phase_map: D
         try:
             with gzip.open(cache, "rt", encoding="utf-8") as f:
                 c = json.load(f)
-            if c.get("stamp") == stamp and c.get("version") == 4:
+            if c.get("stamp") == stamp and c.get("version") == 5:
                 return c["rows"]
         except (OSError, ValueError):
             pass
@@ -72,6 +72,7 @@ def collect_block(lab: Lab, machine: str, session: str, bdir: Path, phase_map: D
         "temp_before_c": _first((att.get("state_before") or {}).get("temps_c")),
         "temp_after_c": _first((att.get("state_after") or {}).get("temps_c")),
         "working_copy_was_clean": att.get("working_copy_was_clean"),
+        "wc_diff": (att.get("wc_diff_sha256") or "")[:12], "init_script": (att.get("init_script_sha256") or "")[:12],
         "cpu_model": info.get("cpu_model"), "java_version": info.get("java_version"),
     }
     out: Dict[str, List[Dict[str, Any]]] = {"blocks": [block_row], "builds": [], "tasks": [], "qa": []}
@@ -147,6 +148,10 @@ def collect_block(lab: Lab, machine: str, session: str, bdir: Path, phase_map: D
                             lv_ok = False
                     for c in PHASE_COLS:
                         row[c] += float(t.get(c, 0.0) or 0.0)
+                elif t["kind"] == "kapt_stubs" and t["did_work"] and b["compiler"] == "k1":
+                    # the stub task is a compiler run of its own; in the K1 variant it must be K1 too
+                    if t["language_version"] is not None and t["language_version"] != "1.9":
+                        lv_ok = False
             for k, v in rep["unmapped"].items():
                 unmapped[k] = unmapped.get(k, 0) + v
             row.update(
@@ -198,7 +203,7 @@ def _known(lab: Lab, b: Dict[str, Any]) -> bool:
 def _store(cache: Path, stamp: float, rows: Dict[str, List[Dict[str, Any]]]) -> Dict[str, List[Dict[str, Any]]]:
     try:
         with gzip.open(cache, "wt", encoding="utf-8") as f:
-            json.dump({"stamp": stamp, "version": 4, "rows": rows}, f)
+            json.dump({"stamp": stamp, "version": 5, "rows": rows}, f)
     except OSError:
         pass
     return rows
@@ -221,6 +226,21 @@ def collect(lab: Lab, machines: Optional[List[str]] = None) -> Dict[str, int]:
                     all_rows[k] += rows[k]
                 n += 1
             log(f"{machine}/{sdir.name}: {n} blocks")
+    # All blocks of one configuration on one machine must have built the same code with the same
+    # init script. A difference means the kit's config or patches changed during the measurements.
+    seen: Dict[Any, Dict[str, set]] = {}
+    for b in all_rows["blocks"]:
+        if b.get("status") != "ok":
+            continue
+        slot = seen.setdefault((b["machine"], b["project"], b["wc"]), {"wc_diff": set(), "init_script": set()})
+        for k in ("wc_diff", "init_script"):
+            if b.get(k):
+                slot[k].add(b[k])
+    for (machine, project, wc), slot in sorted(seen.items()):
+        for k, what in (("wc_diff", "different code"), ("init_script", "different versions of the init script")):
+            if len(slot[k]) > 1:
+                all_rows["qa"].append({"machine": machine, "session": "", "block_id": "", "severity": "error",
+                                       "issue": f"blocks of {project}/{wc} built {what}", "detail": ", ".join(sorted(slot[k]))})
     tidy = lab.tidy_dir
     _write_csv(tidy / "blocks.csv", BLOCK_COLS, all_rows["blocks"])
     _write_csv(tidy / "builds.csv", BUILD_COLS, all_rows["builds"])

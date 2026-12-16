@@ -11,14 +11,16 @@ remembered, so every measurement block can check that the code is still exactly 
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .config import KIT_ROOT, Cfg, Lab
-from .util import LabError, log, now_iso, read_json, run, sha256_text, write_json
+from .util import LabError, log, now_iso, read_json, run, sha256_file, sha256_text, write_json
 
 _FLAGS = {"m": re.M, "s": re.S, "i": re.I}
 
@@ -36,7 +38,16 @@ def fetch(lab: Lab, pid: str) -> Path:
     if not (src / ".git").exists():
         lab.src_dir.mkdir(parents=True, exist_ok=True)
         log(f"{pid}: cloning {p['repo']}")
-        run(["git", "clone", "--filter=blob:none", "--no-checkout", p["repo"], str(src)], capture=False)
+        # A clone can fail for a moment (network, server busy); try again before giving up.
+        for attempt in (1, 2, 3):
+            cp = run(["git", "clone", "--filter=blob:none", "--no-checkout", p["repo"], str(src)], capture=False, check=False)
+            if cp.returncode == 0:
+                break
+            shutil.rmtree(src, ignore_errors=True)
+            if attempt == 3:
+                raise LabError(f"{pid}: git clone of {p['repo']} failed three times (exit code {cp.returncode})")
+            log(f"{pid}: clone failed (exit code {cp.returncode}), trying again in {20 * attempt} s")
+            time.sleep(20 * attempt)
     return src
 
 
@@ -147,6 +158,36 @@ def dirty_files(wc: Path) -> List[str]:
 
 # ---- working copies ---------------------------------------------------------------
 
+def recipe_hash(lab: Lab, cfg: Cfg, skip_common: bool = False) -> str:
+    """Fingerprint of everything that defines the working copy of one cfg.
+
+    It covers the commit, the setup steps, the common changes and, for a converted cfg, the
+    conversion, including the contents of the patch and overlay files they name. When
+    config/projects.json or a patch file changes, the fingerprint changes and the working copy
+    is rebuilt on its next use.
+    """
+    p = lab.pcfg(cfg)
+    spec = {
+        "commit": cfg.commit,
+        "setup": p.get("setup", []),
+        "common": None if skip_common else (p.get("common") or {}),
+        "convert": (p.get("convert") or {}) if cfg.converted else None,
+        "volatile_paths": p.get("volatile_paths"),
+        "change_file": p.get("change_file"),
+    }
+    named: List[str] = []
+    for part in ("common", "convert"):
+        sec = spec.get(part) or {}
+        if sec.get("patch"):
+            named.append(str(sec["patch"]))
+    for step in list(spec["setup"]) + list((spec.get("convert") or {}).get("setup") or []):
+        src = (step.get("copy") or [""])[0]
+        if str(src).startswith("lab:"):
+            named.append(str(src)[4:])
+    contents = {n: (sha256_file(KIT_ROOT / n) if (KIT_ROOT / n).is_file() else None) for n in sorted(set(named))}
+    return sha256_text(json.dumps({"spec": spec, "files": contents}, sort_keys=True, default=str))
+
+
 def prepared_info(lab: Lab, cfg: Cfg) -> Optional[Dict[str, Any]]:
     f = lab.wc_path(cfg) / ".lab-prepared.json"
     return read_json(f) if f.exists() else None
@@ -161,8 +202,12 @@ def prepare(lab: Lab, cfg: Cfg, force: bool = False, quiet: bool = False, skip_c
     wc = lab.wc_path(cfg)
     info = prepared_info(lab, cfg)
     volatile = p.get("volatile_paths")
-    if info and not force and info.get("commit") == commit and info.get("diff_sha256") == sha256_text(tracked_diff(wc, volatile)):
+    recipe = recipe_hash(lab, cfg, skip_common)
+    if (info and not force and info.get("commit") == commit and info.get("recipe") == recipe
+            and info.get("diff_sha256") == sha256_text(tracked_diff(wc, volatile))):
         return wc
+    if info and not force and not quiet and info.get("recipe") != recipe:
+        log(f"{label}: its definition changed (config or patch files), rebuilding the working copy")
 
     if (wc / ".git").exists():
         _git(["reset", "--hard", "-q", commit], wc)
@@ -189,9 +234,17 @@ def prepare(lab: Lab, cfg: Cfg, force: bool = False, quiet: bool = False, skip_c
 
     if cfg.converted:
         conv = p.get("convert")
-        if not conv or not conv.get("edits"):
+        if not conv or not (conv.get("edits") or conv.get("patch")):
             raise LabError(f"{label}: no kapt/KSP conversion is defined for this project")
-        notes += apply_edits(wc, conv["edits"], label + f" (to {cfg.tool})")
+        if conv.get("edits"):
+            notes += apply_edits(wc, conv["edits"], label + f" (to {cfg.tool})")
+        if conv.get("patch"):
+            # applied after the edits; for changes that are easier to keep as a diff
+            patch = KIT_ROOT / conv["patch"]
+            cp = _git(["apply", "--whitespace=nowarn", str(patch)], wc, check=False)
+            if cp.returncode != 0:
+                raise LabError(f"{label}: conversion patch {conv['patch']} does not apply at {commit[:8]}:\n{cp.stderr.strip()[-800:]}")
+            notes.append(f"conversion patch {conv['patch']}")
         _apply_setup(lab, wc, conv.get("setup", []), label)
 
     diff = tracked_diff(wc, volatile)
@@ -212,6 +265,7 @@ def prepare(lab: Lab, cfg: Cfg, force: bool = False, quiet: bool = False, skip_c
             "cfg": cfg.wc_name,
             "commit": commit,
             "prepared_at": now_iso(),
+            "recipe": recipe,
             "diff_sha256": sha256_text(diff),
             "changed_lines_total": total_lines,
             "changed_lines_common": common_lines,
@@ -246,6 +300,10 @@ def ensure_clean(lab: Lab, cfg: Cfg) -> bool:
     if not info or not (wc / ".git").exists():
         prepare(lab, cfg, force=True, quiet=True)  # first use on this machine: nothing was changed
         return True
+    if info.get("recipe") != recipe_hash(lab, cfg):
+        log(f"{cfg.key}: its definition changed (config or patch files), rebuilding the working copy")
+        prepare(lab, cfg, force=True, quiet=True)
+        return False
     if info.get("diff_sha256") == sha256_text(tracked_diff(wc, volatile)):
         return True
     log(f"{cfg.key}: working copy changed since preparation, rebuilding it")

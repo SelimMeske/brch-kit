@@ -301,7 +301,9 @@ def cmd_import(lab: Lab, args) -> int:
 
 
 def cmd_selftest(lab: Lab, args) -> int:
-    return subprocess.call([sys.executable, str(KIT_ROOT / "tests" / "test_pipeline.py")] + (["--keep"] if args.keep else []))
+    # work/venv holds the analysis packages on a machine set up by the setup scripts;
+    # with it the self-test also covers the analysis.
+    return subprocess.call([_analysis_python(lab), str(KIT_ROOT / "tests" / "test_pipeline.py")] + (["--keep"] if args.keep else []))
 
 
 # ---- parser -----------------------------------------------------------------------------------
