@@ -45,7 +45,12 @@ jobs:
       - name: Configure the kit
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          ./lab init --machine ci --java-home "$JAVA_HOME" --android-home "$ANDROID_HOME"
+          # init ends with lab doctor, which on a hosted runner always reports "Quiet machine"
+          # (virtualised, swap on); ./lab run treats the same notes as warnings. Accept that row
+          # only: any other problem, or no doctor table at all, stops the job.
+          ./lab init --machine ci --java-home "$JAVA_HOME" --android-home "$ANDROID_HOME" | tee init.txt || true
+          grep -q "^| Check | Result | Detail |" init.txt
+          if grep "| PROBLEM |" init.txt | grep -v "^| Quiet machine |"; then exit 1; fi
 
       - name: Verify the two variants (downloads dependencies)
         run: ./lab pilot ${{ matrix.project }} --verify-only --comparison ${{ matrix.comparison }}
