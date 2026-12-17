@@ -10,6 +10,11 @@ fi
 cd "$HERE"
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONDONTWRITEBYTECODE=1
+# On Linux, a locale sent over SSH from a Mac (LC_CTYPE=UTF-8) does not exist, and Java then
+# encodes file names as ASCII. C.UTF-8 exists on every current distribution.
+if [[ "$(uname)" == "Linux" ]]; then
+  export LC_ALL=C.UTF-8
+fi
 # On a Mac, keep the machine awake while builds run.
 if [[ "$(uname)" == "Darwin" && ( "${1:-}" == "run" || "${1:-}" == "pilot" ) ]] && command -v caffeinate >/dev/null 2>&1; then
   exec caffeinate -dims "$PY" -m labkit.cli "$@"

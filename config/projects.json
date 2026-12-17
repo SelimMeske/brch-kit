@@ -8,8 +8,7 @@
       "task": ":app:assembleDemoDebug",
       "tool": "ksp",
       "comparisons": [
-        "k1k2",
-        "kaptksp"
+        "k1k2"
       ],
       "cross_machine": true,
       "change_file": "core/model/src/main/kotlin/com/google/samples/apps/nowinandroid/core/model/data/NewsResource.kt",
@@ -222,10 +221,8 @@
       "commit": "007f23c1c977f1cd07855981381778c35dc1f5bf",
       "task": ":app:assembleDebug",
       "tool": "ksp",
-      "comparisons": [
-        "k1k2",
-        "kaptksp"
-      ],
+      "comparisons": [],
+      "note": "Not measured: no comparison is left. K1-K2: K1 fails at the pinned commit. The first commit on Kotlin 2.0 (cec141ee, 2024-09-10) builds its Kotlin code with K1 after a 3-line patch, but the app cannot be assembled with either compiler: com.arthenica:ffmpeg-kit-full:6.0-2 can no longer be downloaded. Pocket Casts used it from 2024-07-31 to 2025-01-24 (bb63b394e). kapt-KSP: Moshi 1.15.2 cannot read the metadata of the new kapt's stubs; at language and API version 1.9 the previous kapt cannot resolve @ConsistentCopyVisibility (decision of 17 December 2026).",
       "cross_machine": false,
       "change_file": "modules/services/preferences/src/main/java/au/com/shiftyjelly/pocketcasts/preferences/Settings.kt",
       "kotlin_version": {
@@ -294,9 +291,7 @@
         "regex": "^kotlinStdlibJdk8\\s*=\\s*[\"']([^\"']+)[\"']"
       },
       "setup": [],
-      "common": {
-        "patch": "patches/wikipedia-k1compat.patch"
-      },
+      "common": {},
       "convert": {
         "status": "draft",
         "to": "kapt",
@@ -591,6 +586,14 @@
             "find": "\\Z",
             "replace": "\nkapt {\n    arguments {\n        arg(\"room.schemaLocation\", \"$projectDir/schemas\")\n    }\n}\n",
             "why": "Room schema location for kapt",
+            "count": 1,
+            "flags": "s"
+          },
+          {
+            "file": "build.gradle",
+            "find": "\\Z",
+            "replace": "\n// lab: kapt variant. Moshi's kapt code generator (1.15.2) cannot read the Kotlin metadata in the\n// stubs of the new kapt (\"Could not parse metadata\"). At language and API version 1.9 the stub\n// task uses the previous compiler. Set after all build files, so that it wins.\ngradle.projectsEvaluated {\n    allprojects { p ->\n        p.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KaptGenerateStubs).configureEach { t ->\n            t.compilerOptions.languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_1_9)\n            t.compilerOptions.apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_1_9)\n        }\n    }\n}\n",
+            "why": "kapt stubs at language and API version 1.9, so the previous kapt writes them: Moshi 1.15.2 fails on the new kapt's stubs; kapt.use.k2=false has no effect on the Android plugin's kapt (decision of 17 December 2026, same conditions as kapt.use.k2=false)",
             "count": 1,
             "flags": "s"
           }

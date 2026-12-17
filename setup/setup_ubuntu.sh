@@ -6,8 +6,8 @@
 # Installs: git, tmux, Python, Temurin JDK 21 and 17, the Android SDK command-line tools
 # (licences accepted), the Python packages for the analysis, and optionally R with lme4.
 # It also switches the CPU to the "performance" governor and stops the automatic system
-# updates and the scheduled disk jobs (RAID check, SSD trim), so that nothing else works on
-# the machine during measurements.
+# updates, the scheduled disk jobs (RAID check, SSD trim) and Ubuntu's smaller periodic jobs,
+# so that nothing else works on the machine during measurements.
 #
 # Safe to run again: every step checks whether it is already done.
 set -euo pipefail
@@ -100,6 +100,19 @@ for unit in mdcheck_start.timer mdcheck_continue.timer fstrim.timer; do
   $SUDO systemctl disable --now "$unit" >/dev/null 2>&1 || true
 done
 echo "Scheduled disk jobs stopped (RAID check, SSD trim)."
+# Ubuntu's smaller periodic jobs: system statistics every 10 minutes (sysstat), the manual-page
+# index, log rotation, message-of-the-day and update-notifier downloads, the filesystem scrub,
+# the dpkg database backup, crash reports, snap repair and the Ubuntu Pro status check.
+# The drive-fault monitor (mdmonitor-oneshot) stays on. Undo with: systemctl enable --now <unit>
+for unit in sysstat-collect.timer sysstat-summary.timer man-db.timer logrotate.timer motd-news.timer \
+            update-notifier-download.timer update-notifier-motd.timer e2scrub_all.timer dpkg-db-backup.timer \
+            apport-autoreport.timer snapd.snap-repair.timer ua-timer.timer; do
+  $SUDO systemctl disable --now "$unit" >/dev/null 2>&1 || true
+done
+# The cleanup of temporary files is a "static" timer: it cannot be disabled, only masked.
+# Undo with: systemctl unmask systemd-tmpfiles-clean.timer && systemctl start systemd-tmpfiles-clean.timer
+$SUDO systemctl mask --now systemd-tmpfiles-clean.timer >/dev/null 2>&1 || true
+echo "Small periodic jobs stopped (statistics, man-db, log rotation, motd, update notifier, scrub, backups, temp-file cleanup)."
 
 say "Configure the kit"
 cd "$KIT"
