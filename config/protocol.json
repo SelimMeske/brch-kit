@@ -5,7 +5,7 @@
 
   "sessions": 3,
   "sessions_on_different_days": true,
-  "warmups": 10,
+  "warmups": 20,
   "measured_per_block": 10,
   "scenarios": ["clean", "abi", "nonabi", "uptodate"],
   "cold": {"enabled": true, "warmups": 1, "measured_per_block": 7},

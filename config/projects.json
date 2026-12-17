@@ -441,7 +441,16 @@
         }
       ],
       "common": {
-        "patch": "patches/kickstarter-k1compat.patch"
+        "patch": "patches/kickstarter-k1compat.patch",
+        "edits": [
+          {
+            "file": "gradle.properties",
+            "find": "^(org\\.gradle\\.jvmargs=-Xmx)2048M( -Dkotlin\\.daemon\\.jvm\\.options\\\\=\"-Xmx)2048M\"$",
+            "replace": "\\g<1>4096M\\g<2>4096M\"",
+            "why": "Gradle and Kotlin daemon heap 2048M to 4096M (Selim's decision after the pilot): with 2 GB the k2-kapt clean build once ran out of memory while packaging the APK",
+            "count": 1
+          }
+        ]
       },
       "convert": {
         "status": "draft",
