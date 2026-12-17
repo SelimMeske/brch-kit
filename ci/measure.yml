@@ -30,6 +30,10 @@ jobs:
         project: [nowinandroid, tusky, owncloud]
         comparison: [k1k2, kaptksp]
         scenario: [clean, abi, nonabi, uptodate, clean_cold]
+        exclude:
+          # Now in Android has no kapt-KSP comparison (decision of 17 December 2026)
+          - project: nowinandroid
+            comparison: kaptksp
     steps:
       - uses: actions/checkout@v4
 
